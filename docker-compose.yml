@@ -1,0 +1,105 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-venaxa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: ${POSTGRES_DB:-venaxa}
+      POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+    volumes:
+      # postgres:18 keeps data in a versioned subdirectory of this path.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-venaxa} -d ${POSTGRES_DB:-venaxa}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-venaxa}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-venaxa}?schema=public
+      REDIS_URL: redis://redis:6379
+      PAYOUT_QUEUE_ENABLED: ${PAYOUT_QUEUE_ENABLED:-false}
+    volumes:
+      # Receipts survive redeploys. Everything else in /app/public comes from the image.
+      - uploads:/app/public/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "3000"
+
+  worker:
+    build:
+      context: .
+      target: builder
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-venaxa}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-venaxa}?schema=public
+      REDIS_URL: redis://redis:6379
+      PAYOUT_QUEUE_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["npx", "tsx", "scripts/payout-worker.ts"]
+
+  migrate:
+    build:
+      context: .
+      target: builder
+    profiles: ["tools"]
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-venaxa}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-venaxa}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["npx", "prisma", "migrate", "deploy"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/active:/etc/nginx/conf.d:ro
+      - ./nginx/certbot-webroot:/var/www/certbot:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - web
+
+volumes:
+  # Managed outside compose on purpose: `docker compose down -v` cannot delete it.
+  # Create once with: docker volume create venaxa_pgdata
+  pgdata:
+    external: true
+    name: venaxa_pgdata
+  redisdata:
+  uploads:

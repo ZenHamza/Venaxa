@@ -1,0 +1,229 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Venaxa design tokens — dark-native. Brand values are fixed by README.md. */
+:root {
+  --background: #0b0b0c;
+  --foreground: #ffffff;
+
+  --card: #1a1a1c;
+  --card-foreground: #ffffff;
+  --popover: #141416;
+  --popover-foreground: #ffffff;
+
+  /* Lime is the brand accent; shadcn calls it "primary". 15.4:1 on #0B0B0C, 13.6:1 on #1A1A1C. */
+  --primary: #c6f432;
+  --primary-foreground: #0b0b0c;
+
+  --secondary: #1a1a1c;
+  --secondary-foreground: #ffffff;
+  --muted: #1a1a1c;
+  /* 5.8:1 on #0B0B0C, 5.1:1 on #1A1A1C */
+  --muted-foreground: #8b8b93;
+  /* shadcn "accent" is the neutral hover surface, not the brand colour. */
+  --accent: #1f1f22;
+  --accent-foreground: #ffffff;
+
+  /* FIX: white on the old #F2555A was 3.4:1. Fills use #D9363C (white 4.6:1);
+     red *text* uses --danger (#FF8A8D, 8.0:1 on tinted surfaces). */
+  --destructive: #d9363c;
+  --danger: #ff8a8d;
+  /* Decorative dividers and card edges. */
+  --border: #2a2a2e;
+  /* FIX: form-control boundaries need 3:1 (WCAG 1.4.11); #2A2A2E was 1.4:1. #6B6B73 is 3.7:1. */
+  --input: #6b6b73;
+  --ring: #c6f432;
+
+  --sidebar: #0e0e10;
+  --sidebar-foreground: #ffffff;
+  --sidebar-border: #2a2a2e;
+
+  --topbar-height: 4rem;
+}
+
+/*
+ * FIX: one type ladder for the whole product — 12 / 14 / 16 / 20 / 24 / 32 / 48 / 64.
+ * The default text-* scale is cleared so off-ladder sizes (18, 30, 36, 60, 72px) can't creep back in.
+ * Step names keep Tailwind's vocabulary; the gaps (no lg / 4xl) are intentional.
+ */
+@theme {
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1.05;
+  --text-6xl: 4rem;
+  --text-6xl--line-height: 1.05;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-danger: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+
+  /* FIX: radius scale on the 4px grid. Controls = md, menus/small cards = lg, cards = xl, feature panels = 2xl. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+
+  /* FIX: three shared shadows replace ~20 one-off arbitrary shadows. */
+  --shadow-popover: 0 16px 40px -12px rgb(0 0 0 / 0.7);
+  --shadow-glow-sm: 0 4px 16px -6px rgb(198 244 50 / 0.45);
+  --shadow-glow: 0 12px 40px -12px rgb(198 244 50 / 0.55);
+
+  /* Landing page motion (Magic UI marquee, Aceternity spotlight) */
+  --animate-marquee: marquee var(--marquee-duration, 40s) linear infinite;
+  --animate-spotlight: spotlight 2s ease 0.6s 1 forwards;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(calc(-100% - var(--marquee-gap, 1rem)));
+    }
+  }
+
+  @keyframes spotlight {
+    0% {
+      opacity: 0;
+      transform: translate(-72%, -62%) scale(0.5);
+    }
+    100% {
+      opacity: 1;
+      transform: translate(-50%, -40%) scale(1);
+    }
+  }
+}
+
+/* FIX: enlarges the touch area of small text links without moving layout (touch screens only). */
+@utility tap-target {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -12px -8px;
+    }
+  }
+}
+
+/* AUDIT-FIX: Low #6 — one reusable hidden-scrollbar utility for horizontal tab bars. */
+@utility scrollbar-hide {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    -webkit-tap-highlight-color: transparent;
+    /* FIX: themed browser surfaces (scrollbars) instead of OS defaults. */
+    scrollbar-color: #3a3a40 transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01", "ss03";
+    text-rendering: optimizeLegibility;
+    caret-color: var(--primary);
+  }
+
+  /* FIX: no orphaned last words in paragraphs; balanced headings. */
+  p {
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  a {
+    text-underline-offset: 4px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 30%, transparent);
+  }
+
+  ::placeholder {
+    /* FIX: placeholders were muted/70 (3.4:1); full muted is 5.8:1. */
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+
+  /*
+   * FIX: one focus treatment for every interactive element — 2px lime outline, 2px offset.
+   * Components no longer carry their own ring classes. Override --ring locally on lime
+   * surfaces (see the CTA banner) so the outline stays visible.
+   */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    /* FIX: keep state-change feedback (fades) but drop movement, instead of killing every transition. */
+    *,
+    *::before,
+    *::after {
+      --tw-enter-translate-x: 0;
+      --tw-enter-translate-y: 0;
+      --tw-exit-translate-x: 0;
+      --tw-exit-translate-y: 0;
+      --tw-enter-scale: 1;
+      --tw-exit-scale: 1;
+      scroll-behavior: auto;
+    }
+    .animate-spotlight {
+      animation-duration: 0.01ms;
+    }
+  }
+}

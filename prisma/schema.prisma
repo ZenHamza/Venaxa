@@ -1,0 +1,230 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Leg {
+  LEFT
+  RIGHT
+}
+
+enum TxType {
+  DEPOSIT
+  AFFILIATE_L1
+  AFFILIATE_L2
+  AFFILIATE_L3
+  AFFILIATE_L4
+  AFFILIATE_L5
+  PAIR_BONUS
+  TASK_EARNING
+  WITHDRAWAL
+  ADJUSTMENT
+  MEMBERSHIP
+}
+
+enum TxStatus {
+  PENDING
+  COMPLETED
+  REJECTED
+}
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String?
+  provider         String    @default("credentials")
+  fullName         String
+  phoneNumber      String?
+  referralCode     String    @unique
+  sponsorId        String?
+  parentId         String?
+  leg              Leg?
+  depth            Int       @default(0)
+  isActive         Boolean   @default(false)
+  onboarded        Boolean   @default(false)
+  isAgent          Boolean   @default(false)
+  isAdmin          Boolean   @default(false)
+  isSuspended      Boolean   @default(false)
+  walletBalance    Decimal   @default(0) @db.Decimal(12, 2)
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean   @default(false)
+  /**
+   * Hashed one-time recovery codes, generated when 2FA is enabled.
+   */
+  backupCodes      String[]  @default([])
+  kycStatus        KycStatus @default(NOT_SUBMITTED)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sponsor   User?  @relation("SponsorRelation", fields: [sponsorId], references: [id])
+  sponsored User[] @relation("SponsorRelation")
+  parent    User?  @relation("TreeRelation", fields: [parentId], references: [id])
+  children  User[] @relation("TreeRelation")
+
+  transactions    Transaction[]
+  deposits        Deposit[]
+  withdrawals     Withdrawal[]
+  taskSubmissions TaskSubmission[]
+  kycSubmissions  KycSubmission[]
+
+  @@index([sponsorId])
+  @@index([parentId])
+  @@index([referralCode])
+}
+
+model Transaction {
+  id            String   @id @default(cuid())
+  userId        String
+  type          TxType
+  amount        Decimal  @db.Decimal(12, 2)
+  status        TxStatus @default(COMPLETED)
+  relatedUserId String?
+  reference     String?
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model Deposit {
+  id         String    @id @default(cuid())
+  userId     String
+  gateway    String
+  amount     Decimal   @db.Decimal(12, 2)
+  txRef      String    @unique
+  receiptUrl String?
+  verified   Boolean   @default(false)
+  status     String    @default("PENDING")
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([verified])
+}
+
+model Withdrawal {
+  id            String   @id @default(cuid())
+  userId        String
+  method        String
+  /** Name on the payout account, so the admin can match it to the number. */
+  accountName   String   @default("")
+  accountNo     String
+  /** The ledger row created with this request; used when it is paid or refunded. */
+  transactionId String?
+  amount        Decimal  @db.Decimal(12, 2)
+  status    TxStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model Task {
+  id          String           @id @default(cuid())
+  title       String
+  description String
+  reward      Decimal          @db.Decimal(10, 2)
+  url         String?
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  submissions TaskSubmission[]
+}
+
+model TaskSubmission {
+  id        String   @id @default(cuid())
+  taskId    String
+  userId    String
+  proofUrl  String
+  status    TxStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  thumbnail   String
+  mdxContent  String
+  tags        String[] @default([])
+  /** Member-only download (Google Drive folder or file) for the course materials. */
+  downloadUrl String?
+  order       Int
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Settings {
+  id              String   @id @default("singleton")
+  l1Bonus         Decimal  @default(200)
+  l2Bonus         Decimal  @default(100)
+  l3Bonus         Decimal  @default(100)
+  l4Bonus         Decimal  @default(100)
+  l5Bonus         Decimal  @default(50)
+  pairBonus       Decimal  @default(300)
+  withdrawalMin   Decimal  @default(500)
+  maxWithdrawal   Decimal  @default(100000) @db.Decimal(12, 2)
+  payoutGateOn    Boolean  @default(true)
+  enabledGateways Json     @default("[\"jazzcash\",\"easypaisa\",\"upi\",\"binance\"]")
+  gatewayAccounts Json     @default("{}")
+  updatedAt       DateTime @updatedAt
+}
+
+enum KycStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// One identity-verification attempt. A member can resubmit after a rejection.
+model KycSubmission {
+  id             String    @id @default(cuid())
+  userId         String
+  fullName       String
+  dateOfBirth    DateTime
+  documentType   String
+  documentNumber String
+  frontUrl       String
+  backUrl        String?
+  selfieUrl      String
+  status         KycStatus @default(PENDING)
+  reviewNote     String?
+  reviewedById   String?
+  createdAt      DateTime  @default(now())
+  reviewedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+/// A deposit option the superadmin creates and edits. The deposit page and the admin
+/// panel read the same rows, so they can never drift apart.
+model PaymentMethod {
+  id           String   @id
+  name         String
+  region       String
+  currency     String   @default("PKR")
+  price        Decimal  @default(1000) @db.Decimal(12, 2)
+  accountLabel String
+  /** Name on the receiving account, e.g. "Venaxa Technologies (Pvt) Ltd". */
+  accountName  String   @default("")
+  accountValue String
+  txIdHint     String?
+  isEnabled    Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
