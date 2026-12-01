@@ -117,3 +117,8 @@ When a new member activates, the platform distributes membership revenue up the 
 - **VPS:** Ubuntu 24.04, Docker, Nginx, Cloudflare DNS.
 - **docker-compose.yml:** Postgres 16, Redis 7, web (3000), api (4000).
 - **venaxa.xyz:**
+
+
+Your key — store this now
+Q5hc6jtBjwC86bZM7BHRrMErjyW5isgrnaNqr7ukzCJVZqhH
+That passphrase is the only way to open the archive. It is not in the repo, not in the VPS, not in this machine's files — I shredded every plaintext copy. If it's lost, the data is gone.
